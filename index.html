@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Download Pilot Browser</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Inter,system-ui,sans-serif;background:linear-gradient(160deg,#f4f7ff,#f7f3ff);color:#1c2330;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{width:100%;max-width:520px;background:#fff;border:1px solid #e3e8f2;border-radius:18px;box-shadow:0 18px 50px rgba(40,60,120,.12);padding:32px 34px;text-align:center}
+.logo{width:72px;height:72px;border-radius:18px;background:linear-gradient(135deg,#4f8cff,#9b6bff);color:#fff;font:800 38px/72px "Segoe UI",sans-serif;margin:0 auto}
+h1{margin:14px 0 4px;font-size:26px}h1 span{background:linear-gradient(135deg,#4f8cff,#9b6bff);-webkit-background-clip:text;color:transparent}
+.sub{color:#677084;font-size:14px;margin-bottom:22px}
+.btn{display:block;background:#2f6fec;color:#fff;text-decoration:none;font-weight:700;font-size:16px;border-radius:12px;padding:15px}
+.btn:hover{background:#245ed4}.btn.off{background:#9db6ea;pointer-events:none}
+.ver{color:#677084;font-size:12.5px;margin-top:8px}
+.steps{text-align:left;background:#f7f9fc;border:1px solid #eef1f6;border-radius:12px;padding:14px 18px;margin-top:22px;font-size:13.5px;line-height:1.75}
+.steps b{color:#1c2330}
+.tg{display:inline-block;margin-top:18px;background:#229ed9;color:#fff;text-decoration:none;font-weight:600;border-radius:10px;padding:10px 16px;font-size:14px}
+.foot{color:#8a91a3;font-size:12px;margin-top:18px}.foot a{color:#677084}
+</style></head><body>
+<div class="card">
+  <div class="logo">P</div>
+  <h1>Pilot <span>Browser</span></h1>
+  <div class="sub">Multi-profile browser with PostPilot built in — for Windows 10 / 11</div>
+  <a class="btn off" id="dl" href="https://github.com/smnrza/pilot-browser-releases/releases">Finding the latest version…</a>
+  <div class="ver" id="ver"></div>
+  <div class="steps">
+    <b>How to install</b><br>
+    1. Download and open the Setup file.<br>
+    2. If Windows shows <b>"Windows protected your PC"</b>, press <b>More info → Run anyway</b>.<br>
+    3. Open Pilot Browser — it shows your <b>Machine ID</b>.<br>
+    4. Send the Machine ID to <b>@Xystic</b> on Telegram to get your license key.<br>
+    Updates install by themselves after that.
+  </div>
+  <a class="tg" href="https://t.me/Xystic">✈ Get a license on Telegram</a>
+  <div class="foot">Created by Reza · ThinkSys IT · <a href="https://github.com/smnrza/pilot-browser-releases/releases">All versions</a></div>
+</div>
+<script>
+fetch('https://api.github.com/repos/smnrza/pilot-browser-releases/releases?per_page=30').then(r=>r.json()).then(list=>{
+  for(const rel of list){ if(rel.draft) continue; const a=(rel.assets||[]).find(x=>/^PilotBrowser-Setup.*\.exe$/i.test(x.name)); if(!a) continue;
+    const b=document.getElementById('dl'); b.href=a.browser_download_url; b.textContent='⬇ Download Pilot Browser '+rel.tag_name.replace(/^v/,''); b.classList.remove('off');
+    document.getElementById('ver').textContent=a.name+' · '+Math.round(a.size/1048576)+' MB'; return; }
+  throw 0;
+}).catch(()=>{ const b=document.getElementById('dl'); b.textContent='⬇ Download from GitHub'; b.classList.remove('off'); });
+</script>
+</body></html>
