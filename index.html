@@ -20,8 +20,9 @@ h1{margin:14px 0 4px;font-size:26px}h1 span{background:linear-gradient(135deg,#4
   <div class="logo">P</div>
   <h1>Pilot <span>Browser</span></h1>
   <div class="sub">Multi-profile browser with PostPilot built in — for Windows 10 / 11</div>
-  <a class="btn off" id="dl" href="https://github.com/smnrza/pilot-browser-releases/releases">Finding the latest version…</a>
-  <div class="ver" id="ver"></div>
+  <!-- works without JavaScript or the GitHub API: points straight at the newest Setup; the script below only upgrades it if a newer Setup exists -->
+  <a class="btn" id="dl" href="https://github.com/smnrza/pilot-browser-releases/releases/download/v1.6.3/PilotBrowser-Setup-1.6.3.exe">⬇ Download Pilot Browser</a>
+  <div class="ver" id="ver">PilotBrowser-Setup.exe · about 106 MB · updates itself to the newest version after install</div>
   <div class="steps">
     <b>How to install</b><br>
     1. Download and open the Setup file.<br>
@@ -34,11 +35,19 @@ h1{margin:14px 0 4px;font-size:26px}h1 span{background:linear-gradient(135deg,#4
   <div class="foot">Created by Reza · ThinkSys IT · <a href="https://github.com/smnrza/pilot-browser-releases/releases">All versions</a></div>
 </div>
 <script>
-fetch('https://api.github.com/repos/smnrza/pilot-browser-releases/releases?per_page=30').then(r=>r.json()).then(list=>{
-  for(const rel of list){ if(rel.draft) continue; const a=(rel.assets||[]).find(x=>/^PilotBrowser-Setup.*\.exe$/i.test(x.name)); if(!a) continue;
-    const b=document.getElementById('dl'); b.href=a.browser_download_url; b.textContent='⬇ Download Pilot Browser '+rel.tag_name.replace(/^v/,''); b.classList.remove('off');
-    document.getElementById('ver').textContent=a.name+' · '+Math.round(a.size/1048576)+' MB'; return; }
-  throw 0;
-}).catch(()=>{ const b=document.getElementById('dl'); b.textContent='⬇ Download from GitHub'; b.classList.remove('off'); });
+// Most releases are small code updates without a Setup, so look further back (100) for the newest Setup .exe.
+// If GitHub's API is busy (60 lookups/hour per connection) the button simply keeps its direct link above.
+// The newest version (any release, including the small code updates) is shown as "latest"; the installer updates itself to it.
+const vnum = t => (t || '').replace(/^v/, '').replace(/-.*$/, '');
+const show = s => { const b = document.getElementById('dl'); b.href = s.url; b.textContent = '⬇ Download Pilot Browser' + (s.latest ? ' ' + s.latest : '');
+  document.getElementById('ver').textContent = s.name + ' · ' + s.mb + ' MB · ' + (s.latest && s.latest !== s.ver ? 'updates itself to ' + s.latest + ' (latest) right after install' : 'latest version'); };
+try { const c = JSON.parse(localStorage.getItem('pbSetup') || 'null'); if (c && c.url) show(c); } catch (e) {}
+fetch('https://api.github.com/repos/smnrza/pilot-browser-releases/releases?per_page=100').then(r => r.ok ? r.json() : Promise.reject()).then(list => {
+  const pub = list.filter(r => !r.draft && !r.prerelease);
+  const latest = pub.map(r => vnum(r.tag_name)).filter(v => /^\d+(\.\d+)*$/.test(v)).sort((a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (y[i] || 0) - (x[i] || 0); if (d) return d; } return 0; })[0];
+  for (const rel of pub) { const a = (rel.assets || []).find(x => /^PilotBrowser-Setup.*\.exe$/i.test(x.name)); if (!a) continue;
+    const s = { url: a.browser_download_url, ver: vnum(rel.tag_name), latest: latest || vnum(rel.tag_name), name: a.name, mb: Math.round(a.size / 1048576) };
+    show(s); try { localStorage.setItem('pbSetup', JSON.stringify(s)); } catch (e) {} return; }
+}).catch(() => {});
 </script>
 </body></html>
