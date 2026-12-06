@@ -1,0 +1,62 @@
+# Signs Pilot Browser updates automatically.
+# When a release that carries payload.txt is published, this checks that the update files attached to it match
+# payload.txt, signs payload.txt with the PILOT_SIGN_KEY secret and attaches latest.json. Pilot only installs an
+# update whose latest.json is signed with this key, so nobody without the secret can push an update.
+name: Sign update
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to sign (e.g. v1.7.25)
+        required: true
+permissions:
+  contents: write
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sign payload.txt into latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          REPO: ${{ github.repository }}
+          PILOT_SIGN_KEY: ${{ secrets.PILOT_SIGN_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PILOT_SIGN_KEY}" ]; then echo "::error::The PILOT_SIGN_KEY secret is missing (Settings > Secrets and variables > Actions)"; exit 1; fi
+          mkdir work && cd work
+          if ! gh release download "$TAG" -R "$REPO" -p payload.txt; then echo "No payload.txt in $TAG, nothing to sign"; exit 0; fi
+          gh release download "$TAG" -R "$REPO" -p 'code-*.json' -p 'postpilot-*.json' || true
+          ls -la
+          node <<'JS'
+          const fs = require('fs'), crypto = require('crypto'), path = require('path');
+          const PUBLIC = `-----BEGIN PUBLIC KEY-----
+          MCowBQYDK2VwAyEA8yFcnTQ/6+1BTSHqvAzutZEy2HxhEDHuliWk6xWK6wU=
+          -----END PUBLIC KEY-----`.replace(/^\s+/gm, '');
+          const p = fs.readFileSync('payload.txt', 'utf8');
+          const d = JSON.parse(p);
+          const tag = process.env.TAG.replace(/^v/, '');
+          // every update file named in payload.txt must be attached to this release and match its sha256
+          for (const k of ['code', 'light']) {
+            const e = d[k]; if (!e || !e.url || !e.url.includes('/download/' + process.env.TAG + '/')) continue;
+            const f = path.basename(new URL(e.url).pathname);
+            if (!fs.existsSync(f)) throw new Error(`${k}: ${f} is not attached to ${process.env.TAG}`);
+            const sha = crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+            if (sha !== e.sha256) throw new Error(`${k}: ${f} sha256 ${sha} does not match payload ${e.sha256}`);
+            if (e.size && e.size !== fs.statSync(f).size) throw new Error(`${k}: ${f} size does not match payload`);
+            console.log(`${k}: ${f} ok`);
+          }
+          if (!(d.code && d.code.version === tag) && !(d.light && tag === d.light.forApp + '-p' + d.light.rev)) throw new Error(`payload.txt is not for ${process.env.TAG}`);
+          let raw = process.env.PILOT_SIGN_KEY.trim();
+          if (!raw.includes('BEGIN')) raw = `-----BEGIN PRIVATE KEY-----\n${raw}\n-----END PRIVATE KEY-----`;
+          const key = crypto.createPrivateKey(raw);
+          const pub = crypto.createPublicKey(key).export({ type: 'spki', format: 'pem' }).toString().trim();
+          if (pub.replace(/\s/g, '') !== PUBLIC.replace(/\s/g, '')) throw new Error('PILOT_SIGN_KEY is not the key Pilot trusts');
+          const s = crypto.sign(null, Buffer.from(p, 'utf8'), key).toString('base64url');
+          if (!crypto.verify(null, Buffer.from(p, 'utf8'), crypto.createPublicKey(PUBLIC), Buffer.from(s, 'base64url'))) throw new Error('signature check failed');
+          fs.writeFileSync('latest.json', JSON.stringify({ p, s }, null, 1) + '\n');
+          console.log('signed', process.env.TAG);
+          JS
+          gh release upload "$TAG" latest.json -R "$REPO" --clobber
